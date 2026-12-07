@@ -359,6 +359,53 @@ export const styles = css`
     }
   }
 
+  /* Streaming indicator pinned to the bottom-right corner of the chat bubble */
+  .chat__txt.is-streaming {
+    /* Reserve space so streamed text never overlaps the indicator */
+    padding-bottom: 2rem;
+  }
+
+  .streaming-indicator {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+  }
+
+  .streaming-indicator__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--primary-color, #007bff);
+    animation: streaming-dot-bounce 1.2s ease-in-out infinite;
+  }
+
+  .streaming-indicator__dot:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .streaming-indicator__dot:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  @keyframes streaming-dot-bounce {
+    0% {
+      opacity: 0.35;
+      transform: translateY(0);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-4px);
+    }
+    100% {
+      opacity: 0.35;
+      transform: translateY(0);
+    }
+  }
+
   .search-ref {
     color: var(--primary-color);
     cursor: pointer;

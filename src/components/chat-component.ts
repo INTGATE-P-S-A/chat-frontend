@@ -221,6 +221,9 @@ export class ChatComponent extends LitElement {
   showCode: { code: string, id: string, language: string, preview?: boolean, ended?: boolean } | null = null;
 
   @state()
+  docPreview: { id: string } | null = null;
+
+  @state()
   isDefaultPromptsEnabled: boolean = globalConfig.IS_DEFAULT_PROMPTS_ENABLED && !this.isChatStarted;
 
   @state()
@@ -395,7 +398,6 @@ export class ChatComponent extends LitElement {
     const threadsComponent = this.shadowRoot?.querySelector('chat-thread-component') as ChatThreadComponent | null;
     if (threadsComponent) {
       threadsComponent.isTyping = false;
-      threadsComponent.showLoadingIndicator = false;
       threadsComponent.requestUpdate();
     }
 
@@ -1367,6 +1369,19 @@ export class ChatComponent extends LitElement {
       this.showCode = code;
     }
 
+    this.docPreview = null;
+    this.openAside();
+  }
+
+  handleDocPreviewExpandAside(event: Event | undefined = undefined, doc: { id: string } | null = null): void {
+    event?.preventDefault();
+
+    if (!doc?.id) {
+      return;
+    }
+
+    this.docPreview = doc;
+    this.showCode = null;
     this.openAside();
   }
 
@@ -1382,6 +1397,7 @@ export class ChatComponent extends LitElement {
   collapseAside(event: Event): void {
     event.preventDefault();
     this.selectedCitation = undefined;
+    this.docPreview = null;
     this.isAsideOpen = false;
   }
 
@@ -1426,12 +1442,6 @@ export class ChatComponent extends LitElement {
         // Mark thread as typing so it renders an empty container for the typer
         if (threadsComponent) {
           threadsComponent.isTyping = true;
-        }
-
-        // Prevent loading-indicator re-renders from replacing the TypeIt target element
-        if (threadsComponent && threadsComponent.showLoadingIndicator) {
-          threadsComponent.showLoadingIndicator = false;
-          threadsComponent.requestUpdate();
         }
 
         const placeholder = this.deepCloneChatThreadEntry(processingEntry);

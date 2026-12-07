@@ -302,6 +302,7 @@ export const chatStyle = css`
     min-height: 0;
     max-height: 100%;
     overflow: hidden;
+    position: relative;
 
     @media (max-width: 1024px) {
       border-left: none;
@@ -704,6 +705,28 @@ export const chatStyle = css`
   .aside__header {
     display: flex;
     justify-content: end;
+  }
+  .aside-close-btn {
+    position: absolute;
+    top: var(--d-xsmall);
+    right: var(--d-xsmall);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--d-large);
+    height: var(--d-large);
+    padding: 0;
+    background: var(--c-white);
+    border: var(--border-thin) solid var(--c-light-gray);
+    border-radius: 50%;
+    color: var(--c-text);
+    cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+  .aside-close-btn:hover {
+    color: var(--c-accent-high);
+    border-color: var(--c-accent-high);
   }
   .tab-component__content {
     padding: var(--d-base) var(--d-base) var(--d-base) 0;

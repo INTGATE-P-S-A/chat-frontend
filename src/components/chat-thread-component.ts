@@ -98,8 +98,6 @@ export class ChatThreadComponent extends LitElement {
   appChatSignal: IExternalAppChatSignal | null = null;
 
 
-  showLoadingIndicator = true;
-
   override async connectedCallback() {
     super.connectedCallback();
 

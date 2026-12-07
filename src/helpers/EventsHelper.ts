@@ -27,6 +27,11 @@ export class EventsHelper {
             this.handleCodeExpandAside(event, theEvent.detail);
         });
 
+        this.addEventListener('doc:preview', (event) => {
+            const theEvent: CustomEvent<{ fileId: string }> = event as CustomEvent<{ fileId: string }>;
+            this.handleDocPreviewExpandAside(event, { id: theEvent.detail?.fileId });
+        });
+
         this.addEventListener('code:stream:ended', (event) => {
             const theEvent: CustomEvent<{ componentId: string }> = event as CustomEvent<{ chunk: string, componentId: string, language: string }>;
                                 

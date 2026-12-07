@@ -148,6 +148,14 @@ export const styles = css`
     transform: translateY(0);
   }
 
+  /* Expanded reasoning becomes scrollable once it outgrows max-height;
+     collapsed keeps overflow hidden so the height animation still clips */
+  .reasoning-content:not(.collapsed) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
   .reasoning-content.collapsed {
     max-height: 0;
     opacity: 0;

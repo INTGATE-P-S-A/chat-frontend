@@ -50,15 +50,11 @@ export class RenderThreadHelper {
 
     const isCurrentStreamingMessage = !message.isUserMessage && message.id === this.currentStreamingMessageId;
 
-    if(this.showLoadingIndicator && !showLoadingIndicator){
-      this.showLoadingIndicator = false;
-    }
-
     return html`<li class="chat__listItem ${message.isUserMessage ? 'user-message' : 'ai-message'}">
         ${!message.isUserMessage ? RenderThreadHelper.renderAiAvatar() : ''}
         
         <div class="message-content">
-          <div class="chat__txt ${message.isUserMessage ? 'user-message' : ''}">
+          <div class="chat__txt ${message.isUserMessage ? 'user-message' : ''}${showLoadingIndicator ? ' is-streaming' : ''}">
             ${!message.isUserMessage ? RenderThreadHelper.renderReasoningViewer.bind(this)(index, currentConfig) : ''}
 ${message.tools && message.tools.length > 0 ? unsafeHTML(parseTools(message.tools)) : ''}
             ${RenderThreadHelper.renderFiles.bind(this)(message, currentConfig)}
@@ -66,7 +62,7 @@ ${message.tools && message.tools.length > 0 ? unsafeHTML(parseTools(message.tool
             ${RenderThreadHelper.renderCitation.bind(this)(message, currentConfig)}
             ${RenderThreadHelper.renderFollowupQuestions.bind(this)(message)} 
             ${message.error ? RenderThreadHelper.renderError(message.error) : ''}
-            ${this.showLoadingIndicator ? html`<loading-indicator label=""></loading-indicator>` : ''}
+            ${showLoadingIndicator ? RenderThreadHelper.renderStreamingIndicator() : ''}
           </div>
           <div class="chat__txt--footer">
             <div class="chat__txt--info">                              
@@ -315,6 +311,16 @@ ${message.tools && message.tools.length > 0 ? unsafeHTML(parseTools(message.tool
     return html`<p class="chat__txt error">${error.message}</p>`;
   }
 
+  static renderStreamingIndicator() {
+    return html`
+      <div class="streaming-indicator" role="status" aria-label="AI is generating a response">
+        <span class="streaming-indicator__dot"></span>
+        <span class="streaming-indicator__dot"></span>
+        <span class="streaming-indicator__dot"></span>
+      </div>
+    `;
+  }
+
   static renderReasoningViewer(this: ChatThreadComponent, messageIndex: number, currentConfig: any) {
     // Get the message at this index and check if it has reasoning or thoughts
     const message = this.chatThread[messageIndex];
@@ -330,6 +336,10 @@ ${message.tools && message.tools.length > 0 ? unsafeHTML(parseTools(message.tool
     // if showInitialMessagesReasoningClosed is true
     // During active processing, use the global isReasoningClosed setting
     const shouldBeClosed = this.isProcessingResponse ? this.isReasoningClosed : this.showInitialMessagesReasoningClosed;
+
+    // Only the message that is currently streaming counts as "working"; this
+    // drives the pulse animation and the viewer's streaming auto-scroll.
+    const isStreamingMessage = this.isProcessingResponse && message.id === this.currentStreamingMessageId;
     
     return this.mini ? (shouldBeClosed ?  '' : html`<app-loader block="true" width="50" height="50"></app-loader>`) : html`
       <reasoning-viewer
@@ -337,6 +347,7 @@ ${message.tools && message.tools.length > 0 ? unsafeHTML(parseTools(message.tool
         label="${currentConfig.REASONING_LABEL}"
         .reasoningText="${reasoningText || ''}"
         .closed="${shouldBeClosed}"
+        .streaming="${isStreamingMessage}"
       ></reasoning-viewer>
     `;
   }

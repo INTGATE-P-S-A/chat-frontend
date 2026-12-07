@@ -1,5 +1,5 @@
-import { LitElement, html } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { LitElement, html, PropertyValues } from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { addIconSheet } from '../utils';
 import { styles } from '../styles/reasoning-viewer.js';
 
@@ -18,6 +18,9 @@ export class ReasoningViewer extends LitElement {
   @property({ type: String }) reasoningText: string = '';
 
   @state() dropdownShown = true;
+
+  @query('.reasoning-content')
+  private reasoningContent!: HTMLDivElement;
 
   static override styles = [styles];
 
@@ -57,6 +60,53 @@ export class ReasoningViewer extends LitElement {
 
     if(this.closed){
       this.dropdownShown = false;
+    }
+  }
+
+  private hasRenderedOnce = false;
+  private followStream = false;
+
+  private isScrolledNearBottom(): boolean {
+    const content = this.reasoningContent;
+    if (!content) {
+      return true;
+    }
+    return content.scrollHeight - content.scrollTop - content.clientHeight < 40;
+  }
+
+  private scrollContentToBottom(): void {
+    const content = this.reasoningContent;
+    if (content) {
+      content.scrollTop = content.scrollHeight;
+    }
+  }
+
+  override willUpdate(changedProperties: PropertyValues): void {
+    super.willUpdate(changedProperties);
+
+    // Capture whether the user is at the bottom BEFORE new reasoning renders,
+    // so a large incoming chunk isn't mistaken for the user scrolling away.
+    if (changedProperties.has('reasoningText')) {
+      this.followStream = this.dropdownShown && this.hasRenderedOnce && this.isScrolledNearBottom();
+    }
+  }
+
+  override updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+
+    const isFirstUpdate = !this.hasRenderedOnce;
+    this.hasRenderedOnce = true;
+
+    // Follow the stream: keep the newest reasoning in view so the viewer never
+    // looks frozen once content outgrows max-height. The first update
+    // (history/initial messages) intentionally starts at the top.
+    if (!isFirstUpdate && changedProperties.has('reasoningText') && this.followStream) {
+      this.scrollContentToBottom();
+    }
+
+    // Re-opening the viewer while the response is streaming jumps to the latest reasoning.
+    if (changedProperties.has('dropdownShown') && this.dropdownShown && this.streaming) {
+      this.scrollContentToBottom();
     }
   }
 

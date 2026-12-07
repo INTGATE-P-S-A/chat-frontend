@@ -230,6 +230,20 @@ export class RenderHelper {
               </aside>
             `
         : ''}
+        ${this.isAsideOpen && this.docPreview?.id
+        ? html`
+              <aside class="aside">
+                <button
+                  class="aside-close-btn"
+                  type="button"
+                  @click="${this.collapseAside}"
+                >
+                  <i class="simple-icon-close"></i>
+                </button>
+                <doc-preview fileId="${this.docPreview.id}"></doc-preview>               
+              </aside>
+            `
+        : ''}
         ${this.showSettings
         ? html`
             <rws-modal name="chat_settings" header="${globalConfig.MODAL_TITLES.CHAT_SETTINGS}" centerTop="true">
