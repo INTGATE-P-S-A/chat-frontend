@@ -11,8 +11,9 @@ console.log(`Building as library: ${isLib}. You may deploy this version. If you 
 
 const config = {
   entry: resolve(__dirname, 'src/index.ts'),
-  name: 'chat-component',
-  fileName: 'chat-component'
+  name: 'ChatComponent',
+  fileName: (format) => `chat-component.${format}.js`,
+  formats: ['es', 'umd', 'iife']
 };
 
 const distConfig = isLib ? config : undefined;
