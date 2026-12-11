@@ -50,7 +50,7 @@ export class RenderThreadHelper {
 
     const isCurrentStreamingMessage = !message.isUserMessage && message.id === this.currentStreamingMessageId;
 
-    return html`<li class="chat__listItem ${message.isUserMessage ? 'user-message' : 'ai-message'}">
+    return html`<li id="chat-entry-${message.id}" class="chat__listItem ${message.isUserMessage ? 'user-message' : 'ai-message'}">
         ${!message.isUserMessage ? RenderThreadHelper.renderAiAvatar() : ''}
         
         <div class="message-content">
@@ -164,7 +164,7 @@ ${message.tools && message.tools.length > 0 ? unsafeHTML(parseTools(message.tool
       return html`<div class="chat_txt--entry-container"><p class="chat__txt--entry" id="${typingTargetId}"></p></div>`;
     }
     
-    const entries = [html`<p class="chat__txt--entry">${unsafeHTML(processedValue)}</p>`];
+    const entries = [html`<p class="chat__txt--entry" id="chat-stream-target-${messageId}">${unsafeHTML(processedValue)}</p>`];
     
     // render steps
     if (textEntry.followingSteps && textEntry.followingSteps.length > 0) {
@@ -335,11 +335,18 @@ ${message.tools && message.tools.length > 0 ? unsafeHTML(parseTools(message.tool
     // For initial messages (loaded from backend), they should be closed by default
     // if showInitialMessagesReasoningClosed is true
     // During active processing, use the global isReasoningClosed setting
-    const shouldBeClosed = this.isProcessingResponse ? this.isReasoningClosed : this.showInitialMessagesReasoningClosed;
+    // Voice-chat answers that are being live-streamed into the thread keep the
+    // reasoning viewer OPEN (and pulsing) while the audio stream text is injected;
+    // it collapses back to the default state on the final re-render.
+    const isLiveStreaming = message.streaming === true;
+
+    const shouldBeClosed = isLiveStreaming
+      ? false
+      : (this.isProcessingResponse ? this.isReasoningClosed : this.showInitialMessagesReasoningClosed);
 
     // Only the message that is currently streaming counts as "working"; this
     // drives the pulse animation and the viewer's streaming auto-scroll.
-    const isStreamingMessage = this.isProcessingResponse && message.id === this.currentStreamingMessageId;
+    const isStreamingMessage = isLiveStreaming || (this.isProcessingResponse && message.id === this.currentStreamingMessageId);
     
     return this.mini ? (shouldBeClosed ?  '' : html`<app-loader block="true" width="50" height="50"></app-loader>`) : html`
       <reasoning-viewer

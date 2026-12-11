@@ -32,6 +32,8 @@ function extractTextContent(content: string | MessageContent[]): string {
   return '';
 }
 
+export { parseFullMessage, processFullMessageAsChunks, parseText } from './bufferer.js';
+
 export async function parseStreamedMessages({
   chatEntry,
   apiResponseBody,

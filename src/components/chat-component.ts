@@ -217,6 +217,24 @@ export class ChatComponent extends LitElement {
 
   chatController = new ChatController(this);
 
+  // Live voice-chat answer streaming: chunks are appended straight into the
+  // rendered entry's innerHTML (bypassing Lit re-renders). The Lit message
+  // state is only updated with the final content when the stream finishes.
+  private liveStreamChunkHandler: ((event: Event) => void) | null = null;
+
+  // Per-message HTML tag buffer state for the live text stream. Streamed
+  // chunks contain enchantment HTML (<p>, <h3>, <li class="...">...) and tags
+  // are frequently split across chunk boundaries - a raw innerHTML append
+  // would render partial tags as literal text. Complete tags are stripped
+  // (block boundaries become spaces) and partial trailing tags are buffered
+  // until the next chunk completes them.
+  private liveStreamTextStates = new Map<string, { inTag: boolean }>();
+
+  // Messages whose live stream already received content (rws_stream) chunks.
+  // The reasoning viewer collapses once when the first content chunk arrives
+  // (the reasoning phase is over); the user can still reopen it afterwards.
+  private liveStreamContentStarted = new Set<string>();
+
   @state()
   showCode: { code: string, id: string, language: string, preview?: boolean, ended?: boolean } | null = null;
 
@@ -255,6 +273,9 @@ export class ChatComponent extends LitElement {
 
   @state()
   isDragOver = false;
+
+  @state()
+  micInputEnabled = false;
 
   @state()
   enterSubmitBlocked = false;
@@ -587,6 +608,125 @@ export class ChatComponent extends LitElement {
 
     console.trace('CHAT COMPONENT CONNECTED');
 
+    // Live streaming of voice-chat answers: append text chunks directly to the
+    // rendered chat entry without re-rendering the Lit thread. The final content
+    // is applied to the Lit state (and re-rendered properly) when the stream ends.
+    this.liveStreamChunkHandler = (event: Event) => {
+      const detail = (event as CustomEvent<{ messageId: string; chunk: string; reasoning?: string; isFinal?: boolean }>).detail;
+
+      console.log('🎯 [ChatComponent] chat:live-stream-chunk event received:', {
+        messageId: detail?.messageId,
+        chunkLen: detail?.chunk?.length || 0,
+        reasoningLen: detail?.reasoning?.length || 0,
+        isFinal: detail?.isFinal
+      });
+
+      if (!detail?.messageId || (!detail.chunk && !detail.reasoning)) {
+        console.log('⏭️ [ChatComponent] Skipping live chunk (no messageId or empty chunk/reasoning)');
+        return;
+      }
+
+      try {
+        const threadComponent = this.renderRoot?.querySelector('chat-thread-component') as any;
+
+        if (!threadComponent?.renderRoot) {
+          console.warn('⚠️ [ChatComponent] chat-thread-component renderRoot not found for live chunk');
+          return;
+        }
+
+        const entryElement = threadComponent.renderRoot.querySelector(`#chat-entry-${detail.messageId}`);
+
+        if (!entryElement) {
+          // Entry not rendered (yet) - the first chunk is rendered through initialMessages
+          console.warn('⚠️ [ChatComponent] Live chunk entry element NOT FOUND in DOM:', {
+            messageId: detail.messageId,
+            searchedFor: `#chat-entry-${detail.messageId}`
+          });
+          return;
+        }
+
+        // Reasoning updates go straight into the reasoning-viewer component
+        if (detail.reasoning) {
+          const reasoningViewer = entryElement.querySelector(`reasoning-viewer[component-id="${detail.messageId}"]`) as any;
+
+          if (reasoningViewer) {
+            reasoningViewer.reasoningText = detail.reasoning;
+            console.log('🧠 [ChatComponent] Live reasoning updated:', {
+              messageId: detail.messageId,
+              reasoningLen: detail.reasoning.length
+            });
+          } else {
+            console.warn('⚠️ [ChatComponent] reasoning-viewer not found for live reasoning update:', detail.messageId);
+          }
+        }
+
+        if (detail.isFinal) {
+          // Stream finished - drop the tag buffer state for this message
+          this.liveStreamTextStates.delete(detail.messageId);
+          this.liveStreamContentStarted.delete(detail.messageId);
+        }
+
+        if (!detail.chunk) {
+          return;
+        }
+
+        // The first content (rws_stream) chunk means the reasoning phase is
+        // over - collapse the reasoning viewer once. Later re-opens by the user
+        // are respected (the viewer is only closed a single time per message).
+        if (!this.liveStreamContentStarted.has(detail.messageId)) {
+          this.liveStreamContentStarted.add(detail.messageId);
+
+          const reasoningViewer = entryElement.querySelector(`reasoning-viewer[component-id="${detail.messageId}"]`) as any;
+
+          if (reasoningViewer && typeof reasoningViewer.close === 'function') {
+            reasoningViewer.close();
+            console.log('🧠 [ChatComponent] Reasoning viewer collapsed - content chunks started:', detail.messageId);
+          }
+        }
+
+        const textTarget =
+          entryElement.querySelector(`#chat-stream-target-${detail.messageId}`) ||
+          entryElement.querySelector('.chat__txt--entry');
+
+        if (!textTarget) {
+          console.warn('⚠️ [ChatComponent] Live chunk text target NOT FOUND in entry:', detail.messageId);
+          return;
+        }
+
+        // Stream PLAIN TEXT during the live phase: strip the streamed HTML
+        // (complete tags removed, partial tags buffered across chunks, block
+        // boundaries become spaces). The final content re-render restores the
+        // fully formatted HTML, so tags are not needed while streaming.
+        let tagState = this.liveStreamTextStates.get(detail.messageId);
+        if (!tagState) {
+          tagState = { inTag: false };
+          this.liveStreamTextStates.set(detail.messageId, tagState);
+        }
+
+        const liveText = this.stripTagsForLiveStream(detail.chunk, tagState);
+
+        if (!liveText) {
+          return;
+        }
+
+        const chunkHtml = liveText
+          .replace(/\n\n+/g, '<br/><br/>')
+          .replace(/\n/g, ' ');
+
+        textTarget.insertAdjacentHTML('beforeend', chunkHtml);
+        threadComponent.debounceScrollIntoView?.();
+
+        console.log('✅ [ChatComponent] Live chunk appended to entry innerHTML:', {
+          messageId: detail.messageId,
+          appendedLen: chunkHtml.length
+        });
+      } catch (error) {
+        console.error('[ChatComponent] Failed to append live stream chunk:', error);
+      }
+    };
+
+    window.addEventListener('chat:live-stream-chunk', this.liveStreamChunkHandler);
+
     await addIconSheet.bind(this)();
 
     console.log(this.injectCss.split(','));
@@ -735,8 +875,72 @@ export class ChatComponent extends LitElement {
 
   private resizeTimeout?: number;
 
+  /**
+   * Strip streamed HTML for the live text display: complete tags are removed
+   * (block-level closing tags and <br> become spaces so paragraphs stay
+   * separated), and a tag that starts but does not finish in this chunk is
+   * buffered - its continuation is dropped from the next chunk.
+   * The final message re-render replaces this plain-text view with the
+   * properly formatted HTML, so no tags need to survive the live phase.
+   */
+  private stripTagsForLiveStream(chunk: string, state: { inTag: boolean }): string {
+    let text = chunk;
+
+    // Previous chunk ended inside a tag - drop everything up to its end ('>' or newline)
+    if (state.inTag) {
+      const gtIndex = text.indexOf('>');
+      const nlIndex = text.indexOf('\n');
+      let endIndex = -1;
+
+      if (gtIndex !== -1 && nlIndex !== -1) {
+        endIndex = Math.min(gtIndex, nlIndex);
+      } else {
+        endIndex = Math.max(gtIndex, nlIndex);
+      }
+
+      if (endIndex === -1) {
+        // Still inside the tag - nothing to emit yet
+        return '';
+      }
+
+      text = text.slice(endIndex + 1);
+      state.inTag = false;
+    }
+
+    // Block boundaries keep paragraphs separated in the live plain-text view
+    text = text
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<\/(p|div|h[1-6]|li|ul|ol|table|tr|blockquote)>/gi, ' ');
+
+    // Strip all remaining complete tags
+    text = text.replace(/<[^>]*>/g, '');
+
+    // A tag that starts but does not finish in this chunk is cut out and its
+    // continuation is skipped in the next chunk
+    const ltIndex = text.lastIndexOf('<');
+    if (ltIndex !== -1 && text.indexOf('>', ltIndex) === -1) {
+      const nlIndex = text.indexOf('\n', ltIndex);
+      if (nlIndex !== -1) {
+        text = text.slice(0, ltIndex) + text.slice(nlIndex + 1);
+      } else {
+        text = text.slice(0, ltIndex);
+        state.inTag = true;
+      }
+    }
+
+    return text;
+  }
+
   override disconnectedCallback() {
     super.disconnectedCallback();
+
+    if (this.liveStreamChunkHandler) {
+      window.removeEventListener('chat:live-stream-chunk', this.liveStreamChunkHandler);
+      this.liveStreamChunkHandler = null;
+    }
+
+    this.liveStreamTextStates.clear();
+    this.liveStreamContentStarted.clear();
 
     EventsHelper.removeFullScreenEventListeners.bind(this)();
 

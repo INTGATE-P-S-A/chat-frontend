@@ -140,7 +140,7 @@ export class RenderHelper {
                     <i class="simple-icon-ban"></i>
                   </button>` : ''}
                   ${RenderHelper.renderChatOrCancelButton.bind(this)(globalConfig)}
-                  ${this.isResetInput || this.mini ? '' : html`<rws-tooltip side="left" text="${globalConfig.TOOLTIPS.PROMPT_WITH_MICROPHONE}"><voice-input-button @on-voice-input="${this.handleVoiceInput}" class="chatbox__button btn-outline-secondary voice-button" /></rws-tooltip>`}
+                  ${(this.isResetInput || this.mini || !this.micInputEnabled) ? '' : html`<rws-tooltip side="left" text="${globalConfig.TOOLTIPS.PROMPT_WITH_MICROPHONE}"><voice-input-button @on-voice-input="${this.handleVoiceInput}" class="chatbox__button btn-outline-secondary voice-button" /></rws-tooltip>`}
                   ${!this.mini ? html`<button
                     title="${globalConfig.LIVE_CHAT_BUTTON_LABEL_TEXT}"
                     class="chatbox__button btn-outline-secondary live-chat"

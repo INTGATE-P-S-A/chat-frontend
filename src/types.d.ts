@@ -36,6 +36,7 @@ declare interface ChatThreadEntry {
   costs?: IPromptCost[]; // Add costs array to support backend format
   model?: string; // Add model property to store which AI model was used
   files?: MessageFile[]; // Add files property for file attachments
+  streaming?: boolean; // true while a voice-chat answer is being live-streamed into the entry
   user?: {
     id: string;
     username: string;
