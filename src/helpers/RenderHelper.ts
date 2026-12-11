@@ -12,6 +12,11 @@ export class RenderHelper {
     return html`
       <div id="overlay" class="overlay ${this.isAsideOpen ? 'active' : ''}"></div>
       <section id="chat__containerWrapper" class="chat__containerWrapper ${this.isFullscreen && this.fullscreen ? ' has-fullscreen' : ''}${this.isAsideOpen ? ' aside-open' : ''}${this.isDragOver ? ' drag-over' : ''}${this.mini ? ' is-mini' : ''}">
+        ${this.isPreparingChat ? html`
+          <div class="chat-preparing-overlay" part="chat-preparing-overlay">
+            <app-loader block="true"></app-loader>
+          </div>
+        ` : ''}
         ${this.isCustomBranding && !this.isChatStarted
         ? html` <chat-stage
               svgIcon="${iconLogo}"
@@ -155,52 +160,63 @@ export class RenderHelper {
               
             </div>
 
-            ${globalConfig.WEB_SEARCH_CHECKBOX_ENABLED && !this.compact
+${globalConfig.WEB_SEARCH_CHECKBOX_ENABLED && !this.compact
           ? html`<div class="web-search__wrapper">                  
                   ${(!this.compact ? html`<simple-model-select
                     name="bot"                         
                     value="${this.overrides.selectedModel ? this.overrides.selectedModel.model.value : (this.overrides.avatar ? this.overrides.avatar : (this.externalSelectedModel ? this.externalSelectedModel.model?.value : (this.externalSelectedAvatar ? this.externalSelectedAvatar.id : null)))}"
                     @model:selected="${HandlerHelper.handleModelSelected.bind(this)}">
                   </simple-model-select> ` : '')}
-                  ${this.currentUser?.accountGrade?.advancedPrompts ? html`<div class="web-search__container">
-                    <input
-                      type="checkbox"
-                      class="web-search__checkbox"
-                      id="adv-prompt-checkbox"
-                      .checked="${this.advancedPromptingEnabled}"
-                      @change="${HandlerHelper.handleAdvancedPromptingChange.bind(this)}"
-                    />
-                    <label class="web-search__label" for="adv-prompt-checkbox">
-                      ${globalConfig.ADV_PROMPT_CHECKBOX_LABEL}
-                    </label>
-                  </div>` : ''}
-                  <div class="web-search__container">
-                    <input
-                      type="checkbox"
-                      class="web-search__checkbox"
-                      id="web-search-checkbox"
-                      .checked="${this.webSearchEnabled}"
-                      @change="${HandlerHelper.handleWebSearchChange.bind(this)}"
-                    />
-                    <label class="web-search__label" for="web-search-checkbox">
-                      ${globalConfig.WEB_SEARCH_CHECKBOX_LABEL}
-                    </label>
+                  <button
+                    type="button"
+                    class="web-search__mobile-toggle"
+                    @click="${this.handleMobileFooterToggle}"
+                    aria-expanded="${this.isMobileFooterExpanded}"
+                    aria-label="${this.isMobileFooterExpanded ? 'Collapse options' : 'Expand options'}"
+                  >
+                    <i class="simple-icon-${this.isMobileFooterExpanded ? 'arrow-down' : 'arrow-up'}"></i>
+                  </button>
+                  <div class="web-search__expanded-content ${this.isMobileFooterExpanded ? 'expanded' : ''}">
+                    ${this.currentUser?.accountGrade?.advancedPrompts ? html`<div class="web-search__container">
+                      <input
+                        type="checkbox"
+                        class="web-search__checkbox"
+                        id="adv-prompt-checkbox"
+                        .checked="${this.advancedPromptingEnabled}"
+                        @change="${HandlerHelper.handleAdvancedPromptingChange.bind(this)}"
+                      />
+                      <label class="web-search__label" for="adv-prompt-checkbox">
+                        ${globalConfig.ADV_PROMPT_CHECKBOX_LABEL}
+                      </label>
+                    </div>` : ''}
+                    <div class="web-search__container">
+                      <input
+                        type="checkbox"
+                        class="web-search__checkbox"
+                        id="web-search-checkbox"
+                        .checked="${this.webSearchEnabled}"
+                        @change="${HandlerHelper.handleWebSearchChange.bind(this)}"
+                      />
+                      <label class="web-search__label" for="web-search-checkbox">
+                        ${globalConfig.WEB_SEARCH_CHECKBOX_LABEL}
+                      </label>
+                    </div>
+                    ${globalConfig.DEEP_SEARCH_CHECKBOX_ENABLED && this.webSearchEnabled
+                ? html`<div class="web-search__container">
+                          <input
+                            type="checkbox"
+                            class="web-search__checkbox"
+                            id="deep-search-checkbox"
+                            .checked="${this.deepSearchEnabled}"
+                            @change="${HandlerHelper.handleDeepSearchChange.bind(this)}"
+                          />
+                          <label class="web-search__label" for="deep-search-checkbox">
+                            ${globalConfig.DEEP_SEARCH_CHECKBOX_LABEL}
+                          </label>
+                        </div>`
+                : ''}
+                    ${RenderHelper.renderExtraInputFooterButtons.bind(this, globalConfig)()}
                   </div>
-                  ${globalConfig.DEEP_SEARCH_CHECKBOX_ENABLED && this.webSearchEnabled
-              ? html`<div class="web-search__container">
-                        <input
-                          type="checkbox"
-                          class="web-search__checkbox"
-                          id="deep-search-checkbox"
-                          .checked="${this.deepSearchEnabled}"
-                          @change="${HandlerHelper.handleDeepSearchChange.bind(this)}"
-                        />
-                        <label class="web-search__label" for="deep-search-checkbox">
-                          ${globalConfig.DEEP_SEARCH_CHECKBOX_LABEL}
-                        </label>
-                      </div>`
-              : ''}
-                  ${RenderHelper.renderExtraInputFooterButtons.bind(this, globalConfig)()}
                 </div>`
           : !this.compact ? (html`
                 <div class="web-search__wrapper">
@@ -209,8 +225,18 @@ export class RenderHelper {
                         value="${this.overrides.selectedModel ? this.overrides.selectedModel.model.value : (this.overrides.avatar ? this.overrides.avatar : null)}"
                         @model:selected="${HandlerHelper.handleModelSelected.bind(this)}">
                   </simple-model-select>  
-               
-                  ${RenderHelper.renderExtraInputFooterButtons.bind(this, globalConfig)()}
+                  <button
+                    type="button"
+                    class="web-search__mobile-toggle"
+                    @click="${this.handleMobileFooterToggle}"
+                    aria-expanded="${this.isMobileFooterExpanded}"
+                    aria-label="${this.isMobileFooterExpanded ? 'Collapse options' : 'Expand options'}"
+                  >
+                    <i class="simple-icon-${this.isMobileFooterExpanded ? 'arrow-down' : 'arrow-up'}"></i>
+                  </button>
+                  <div class="web-search__expanded-content ${this.isMobileFooterExpanded ? 'expanded' : ''}">
+                    ${RenderHelper.renderExtraInputFooterButtons.bind(this, globalConfig)()}
+                  </div>
                 </div>`): ''}
 
             ${this.isDefaultPromptsEnabled

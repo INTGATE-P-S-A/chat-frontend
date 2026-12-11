@@ -275,6 +275,9 @@ export class ChatComponent extends LitElement {
   isDragOver = false;
 
   @state()
+  isMobileFooterExpanded = false;
+
+  @state()
   micInputEnabled = false;
 
   @state()
@@ -457,6 +460,30 @@ export class ChatComponent extends LitElement {
 
   private aiAssistInitialized = false;
 
+  // Whole-component preparing overlay: shown while the chat is mounted with a
+  // preselected avatar (chat gate flow) and the model picker has not yet
+  // loaded its model/avatar lists (see the 'model-select:loaded' event).
+  @state() isPreparingChat = false;
+  @state() private isModelPickerLoaded = false;
+
+  private handleModelPickerLoaded = (): void => {
+    if (this.isModelPickerLoaded) {
+      return;
+    }
+
+    console.log('[chat-component] model-select:loaded received - lifting preparing overlay');
+    this.isModelPickerLoaded = true;
+    this.updatePreparingState();
+  };
+
+  private updatePreparingState(): void {
+    const hasAvatarSelection = !!(this.overrides?.avatar || this.externalSelectedAvatar);
+
+    // No overlay when there is no externally provided avatar, when the model
+    // picker is not rendered (compact mode) or once its lists are loaded.
+    this.isPreparingChat = hasAvatarSelection && !this.compact && !this.isModelPickerLoaded;
+  }
+
 
   override firstUpdated() {
     if (this.autocompleteTriggers) {
@@ -498,6 +525,10 @@ export class ChatComponent extends LitElement {
   override updated(changedProperties: Map<string | number | symbol, unknown>) {
     super.updated(changedProperties);
     this.overrideConfig();
+
+    if (changedProperties.has('overrides') || changedProperties.has('externalSelectedAvatar') || changedProperties.has('compact')) {
+      this.updatePreparingState();
+    }
 
     if (changedProperties.has('customStyles')) {
       StylesHelper.setStyleColors(this.style, this.customStyles);
@@ -751,6 +782,14 @@ export class ChatComponent extends LitElement {
     }
 
     EventsHelper.listenToEvents.bind(this)();
+
+    // The model picker (simple-model-select) loads its model/avatar lists
+    // asynchronously. When the chat is mounted with a preselected avatar
+    // (e.g. the chat gate flow), cover the whole component with a loader
+    // until the picker reports its data loaded - otherwise the picker would
+    // show the placeholder instead of the proper avatar while loading.
+    this.addEventListener('model-select:loaded', this.handleModelPickerLoaded);
+    this.updatePreparingState();
 
     const savedChatSettings = localStorage.getItem('ai.chatSettings');
 
@@ -1943,6 +1982,10 @@ export class ChatComponent extends LitElement {
       bubbles: true,
       composed: true
     }));
+  }
+
+  handleMobileFooterToggle() {
+    this.isMobileFooterExpanded = !this.isMobileFooterExpanded;
   }
 
   override render() {
